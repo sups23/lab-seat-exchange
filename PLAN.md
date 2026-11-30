@@ -12,3 +12,7 @@ Seed two or more full sections and identify each seat and its current holder. A 
 - Every participating student must still hold exactly one seat and every original seat must still be occupied at commit. Record both outcomes.
 - Approve concurrently with withdrawal, or process at the expiry boundary. Show one terminal outcome per request and no partial swaps.
 - Identify actors explicitly for synthetic demos. Campus authentication, course eligibility checks, web forms and PostgreSQL row-lock scaling are separate releases.
+
+## Delivered PostgreSQL execution path
+
+Run request and transition functions on a local PostgreSQL database. Demonstrate disjoint students progressing while another request waits, overlapping approvals preserving full occupancy, and an approval expiring in the lock queue. Keep both storage backends independently runnable.

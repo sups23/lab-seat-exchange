@@ -20,3 +20,9 @@
 ## Commenting and handoff
 
 Place comments at transaction boundaries explaining when the state and clock must be read, why seats are temporarily removed inside the transaction and what the version check protects. Document the simulator's identity assumptions. Use meaningful identifiers for other code. Record each task's database preconditions, commands and observed invariants in its handoff.
+
+## 4. PostgreSQL row-level concurrency
+
+- Create a dedicated schema with versioned enrollment, deferred seat uniqueness and request snapshots. Lock a request before its participants, then acquire enrollments ordered by immutable student ID. Sample the actual clock after lock acquisition.
+- Implement approve, withdraw and expire with a single committed terminal state. Seed four sections to exercise disjoint swaps. Verify actual server-reported lock waits with separate psql sessions, exact occupant/version results, deadline handling and fixture idempotency.
+- Run the PHP SQLite suite and the PostgreSQL integration script independently. Keep the SQL connection local and isolate each test in its own generated database.

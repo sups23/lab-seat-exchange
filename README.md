@@ -27,10 +27,32 @@ The sequential example gives Ada B1 and Ben A1. Cy keeps C1. The second offer re
 
 ## Correctness and verification
 
-SQLite reserves the database writer before checking consent, state and deadline. Unique constraints enforce one enrollment per seat and student. Each transaction replaces both assignments and records the outcome in a single commit. Concurrent readers see a complete committed roster. Unrelated writes also serialize. A deployment using PostgreSQL would need ordered row locks and the same race tests against PostgreSQL.
+SQLite reserves the database writer before checking consent, state and deadline. Unique constraints enforce one enrollment per seat and student. Each transaction replaces both assignments and records the outcome in a single commit. Concurrent readers see a complete committed roster. Unrelated writes also serialize. The PostgreSQL path below demonstrates row-level locks with separate live-session tests.
 
 ```sh
 php test.php
 ```
 
 Verified the CLI workflow with a fresh database. The test exercises competing approvals, withdrawal against approval, expiry at the exact deadline, unauthorized approval, stale consent after a round trip and forced failure after removal of both assignments. All checks completed on PHP 8.5.13, including rollback of enrollment and request state. The three-minute figure is a target for narrating the demo.
+
+## PostgreSQL row-lock demo
+
+Use PostgreSQL 15+ with the client commands on PATH. Use a local server where your role can create a new demo database. Configure PGHOST, PGPORT and PGUSER if needed. The SQL interface accepts trusted local actor names just like the PHP simulator. With a fresh database run the following from the project root.
+
+```sh
+createdb seat_demo
+export PGDATABASE=seat_demo
+psql -X -f postgres/install.sql
+psql -X -f postgres/seed.sql
+psql -X -c "SELECT lab_exchange.request_swap('ada','ben')"
+psql -X -c "SELECT lab_exchange.request_swap('cy','ben')"
+psql -X -c "SELECT lab_exchange.decide(1,'approve','ben')"
+psql -X -c "SELECT lab_exchange.decide(2,'approve','ben')"
+psql -X -c "TABLE lab_exchange.enrollment"
+psql -X -c "TABLE lab_exchange.requests"
+python3 postgres/test.py
+```
+
+The PostgreSQL fixture has a fourth student, Dee, so two disjoint pairs can swap simultaneously. Request and approval functions lock enrollments in ascending student order. Approvals also lock their request before inspecting it. The deadline is checked after all lock waits using the database clock. Deferred seat uniqueness lets both enrollments exchange seats in one update.
+
+The Python standard-library test creates a new random database, installs the schema and cleans up that database on exit. It opens independent psql sessions and observes their lock waits in pg_stat_activity. On PostgreSQL 15, a disjoint swap committed while a competing approval was blocked. Two overlapping approvals then returned one approved and one stale, with final student seats and versions checked. Approval raced withdrawal and a separate approval expired while queued for an enrollment lock.
